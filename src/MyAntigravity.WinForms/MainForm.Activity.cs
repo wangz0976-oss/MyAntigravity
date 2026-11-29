@@ -64,7 +64,7 @@ internal sealed partial class MainForm
         {
             AccessibleName = "记录类型", Width = 155, DropDownStyle = ComboBoxStyle.DropDownList, TabIndex = 1
         };
-        kinds.Items.AddRange(["全部记录", "失败和错误", "审批和提问", "推理记录"]);
+        kinds.Items.AddRange(["全部记录", "失败和错误", "审批和提问", "推理记录", "子代理"]);
         kinds.SelectedIndex = 0;
         var entries = new ListBox
         {
@@ -103,7 +103,8 @@ internal sealed partial class MainForm
             terms = query.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             kind = kinds.SelectedIndex switch
             {
-                1 => TaskActivityKind.Failure, 2 => TaskActivityKind.Interaction, 3 => TaskActivityKind.Reasoning, _ => null
+                1 => TaskActivityKind.Failure, 2 => TaskActivityKind.Interaction, 3 => TaskActivityKind.Reasoning,
+                4 => TaskActivityKind.Subagent, _ => null
             };
             entries.BeginUpdate();
             try

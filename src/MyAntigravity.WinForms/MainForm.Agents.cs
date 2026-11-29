@@ -36,7 +36,7 @@ internal sealed partial class MainForm
         var selected = Dialogs.Search(this, "选择编排模型", "按模型名称筛选", "官方编排模型",
             "应用到当前会话 (&A)", choices, choice => choice.Name,
             choice => $"{AgentText.Visible(choice.Name)}\n{AgentText.Visible(choice.Description ?? "")}\n" +
-                "编排模型负责规划和复核。执行模型由官方 CLI 分配。");
+                "所选组合决定规划模型。执行模型由官方 CLI 分配，Ctrl+M 可查看当前会话提供的其他配置项。");
         if (selected is null || sessionId != session || !ReferenceEquals(agent, current))
             return;
 

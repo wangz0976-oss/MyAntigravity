@@ -45,6 +45,32 @@ if (args is ["--live-permissions", var permissionExecutable])
 }
 
 int testCount = 0;
+await Case("ACP 子代理状态合并及日志筛选", () =>
+{
+    var runs = new SubagentRuns();
+    SubagentRun? Apply(string value)
+    {
+        using var document = JsonDocument.Parse(value);
+        return runs.Apply(document.RootElement);
+    }
+    Check(Apply("""{"toolCallId":"shell","name":"run_command","status":"in_progress"}""") is null,
+        "只采集官方子代理调用，不将普通工具认作代理");
+    Check(Apply("""{"toolCallId":"a","name":"invoke_subagent","status":"in_progress","args":{"Role":"算术助手","TypeName":"research"}}""")
+        is { Role: "算术助手", Type: "research", Status: "in_progress" }, "读取 CLI 实测字段");
+    Check(Apply("""{"toolCallId":"a","status":"completed"}""")
+        is { Role: "算术助手", Type: "research", StatusText: "已完成" }, "合并省略名称的完成更新");
+    Check(Apply("""{"toolCallId":"a","status":"completed"}""") is null &&
+        Apply("""{"toolCallId":"a","status":"in_progress"}""") is null, "重复或滞后的状态不打扰读屏");
+    Check(Apply("""{"toolCallId":"b","name":"invoke_subagent","status":"pending","rawInput":{"Role":"第二个助手"}}""")
+        is { Role: "第二个助手" } && runs.MarkUnconfirmed("disconnected"), "断开提示尚无结果");
+    Check(runs.Snapshot() is [{ Status: "completed" }, { Status: "disconnected" }], "保留已完成结果");
+    runs.Clear();
+    Check(runs.Snapshot().Length == 0, "切换会话清除上一会话状态");
+    var failure = new ActivityRecord("one", DateTimeOffset.Now, "失败", "原因", TaskActivityKind.Failure | TaskActivityKind.Subagent);
+    Check(failure.Matches("one", TaskActivityKind.Subagent, []) && failure.Matches("one", TaskActivityKind.Failure, []),
+        "失败的子代理同时出现在两个筛选结果");
+    return Task.CompletedTask;
+});
 await Case("官方编排模型、协作命令和代理名称", () =>
 {
     Check(new Choice("model-composed", "Orchestrator (Carbon)", null).IsOrchestrator &&

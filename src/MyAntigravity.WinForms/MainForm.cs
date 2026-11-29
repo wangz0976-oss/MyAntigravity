@@ -303,6 +303,8 @@ internal sealed partial class MainForm : Form
         {
             if (!ReferenceEquals(agent, current))
                 return;
+            if (subagents.MarkUnconfirmed("disconnected"))
+                SubagentsChanged?.Invoke();
             connectionReady = false;
             sessionId = null;
             SwitchDraft(null);
@@ -333,6 +335,8 @@ internal sealed partial class MainForm : Form
     private async Task ResetAgentAsync()
     {
         var previous = agent;
+        if (subagents.MarkUnconfirmed("disconnected"))
+            SubagentsChanged?.Invoke();
         agent = null;
         connectedAgentName = null;
         connectionReady = false;
@@ -526,6 +530,8 @@ internal sealed partial class MainForm : Form
         changes.Clear();
         toolTitles.Clear();
         turnResults.Clear();
+        subagents.Clear();
+        SubagentsChanged?.Invoke();
         contextUsage = lastTurnUsage = null;
         plan = [];
         PlanChanged?.Invoke();
@@ -627,7 +633,11 @@ internal sealed partial class MainForm : Form
                 return false;
             lastTurnUsage = SessionUsage.LastTurn(result);
             if (reason == "cancelled")
+            {
+                if (subagents.MarkUnconfirmed("turn_cancelled"))
+                    SubagentsChanged?.Invoke();
                 SetStatus(cancelRequested ? "任务已中止。" : "官方 CLI 结束了本轮。按 Ctrl+L 查看任务记录。", speak: true);
+            }
             else if (reason == "end_turn")
             {
                 bool spoken = settings.AutoReadReply &&
@@ -907,6 +917,9 @@ internal sealed partial class MainForm : Form
                 if (title is null && toolId is not null)
                     toolTitles.TryGetValue(toolId, out title);
 
+                var subagent = subagents.Apply(data);
+                if (subagent is not null)
+                    SubagentsChanged?.Invoke();
                 var details = AgentText.ToolDetails(data);
                 var toolStatus = StringValue(data, "status");
                 var phase = toolStatus switch
@@ -917,8 +930,15 @@ internal sealed partial class MainForm : Form
                     _ => "正在执行"
                 };
                 string summary = $"{phase}：{AgentText.Visible(title ?? "工具操作")}";
+                var category = toolStatus == "failed" ? TaskActivityKind.Failure : TaskActivityKind.General;
+                if (subagent is not null)
+                {
+                    summary = $"子代理 · {subagent}";
+                    category |= TaskActivityKind.Subagent;
+                    details = subagent.Details() + "\n\n" + details;
+                }
                 Log(title is null || StringValue(data, "title") is not null ? details : $"{AgentText.Visible(title)}\n{details}",
-                    summary, toolStatus == "failed" ? TaskActivityKind.Failure : TaskActivityKind.General);
+                    summary, category);
                 int diffIndex = 0;
                 foreach (var diff in AgentText.Changes(data))
                 {

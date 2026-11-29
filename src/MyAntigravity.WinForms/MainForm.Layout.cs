@@ -113,6 +113,7 @@ internal sealed partial class MainForm : Form
         cancelMenu.Enabled = false;
         taskMenu.DropDownItems.AddRange([Item("任务活动 (&A)", action: ShowActivityAsync),
             Item("本轮结果 (&R)", action: ShowTurnResultsAsync),
+            Item("子代理状态 (&G)", action: ShowSubagentsAsync),
             Item("任务计划 (&P)", Keys.Control | Keys.Shift | Keys.L, ShowPlanAsync),
             logMenu, diffMenu, Item("完整状态 (&I)", Keys.Control | Keys.I, ShowStatusAsync),
             new ToolStripSeparator(), cancelMenu, disconnect]);

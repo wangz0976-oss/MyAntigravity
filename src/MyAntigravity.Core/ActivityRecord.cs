@@ -2,7 +2,8 @@ using System.Text;
 
 namespace MyAntigravity;
 
-public enum TaskActivityKind { General, Failure, Interaction, Reasoning }
+[Flags]
+public enum TaskActivityKind { General = 1, Failure = 2, Interaction = 4, Reasoning = 8, Subagent = 16 }
 
 public sealed class ActivityRecord(string? session, DateTimeOffset at, string summary, string detail, TaskActivityKind kind)
 {
@@ -19,7 +20,7 @@ public sealed class ActivityRecord(string? session, DateTimeOffset at, string su
 
     public bool Matches(string? requestedSession, TaskActivityKind? requestedKind, IReadOnlyList<string> terms)
     {
-        if ((requestedSession is not null && Session != requestedSession) || (requestedKind is not null && Kind != requestedKind))
+        if ((requestedSession is not null && Session != requestedSession) || (requestedKind is { } filter && (Kind & filter) == 0))
             return false;
         if (terms.Count == 0)
             return true;
